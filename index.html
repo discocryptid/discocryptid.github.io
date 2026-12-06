@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game UI/UX Artist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,400;0,500;0,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --dark:#241f1b;          /* фон хиро */
+    --paper:#eeeeee;         /* светлая зона */
+    --strip:#eeeeee;         /* полоса табов */
+    --ink:#1c1814;
+    --ink-soft:#847a7a;
+    --accent:#9e2020;
+    --tag:#b37272;
+    --name:#e4d9cf;
+    --contact:#f2e1d6;
+    --vignette:rgba(47,31,22,.29);
+    --grad:rgba(106,99,93,.25);   /* градиент табов 6A635D @ 25% */
+    --container:1354px;
+    --dark-h:504px;          /* полная тёмная зона (шапка+руки) */
+    --head-h:136px;          /* шапка: 40 отступ + имя 63 + гап 10 + подпись 32 */
+    --head-h-mini:136px;     /* свёрнутая шапка: те же тексты, только без рук */
+    --strip-h:48px;
+    --sec-pad-t:28px;        /* отступ контента от табов сверху */
+    --sec-pad-b:60px;        /* отступ контента от нижнего края */
+  }
+  body.collapsed{--sec-pad-t:24px;}   /* свёрнутый вид: меньше отступ сверху */
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:auto;scrollbar-gutter:stable;}   /* резерв под скроллбар: контент не дёргается влево */
+  html,body{overflow-x:clip;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Roboto Mono', ui-monospace, monospace;
+    min-width:1100px;
+  }
+  a{color:inherit;}
+
+  /* ============ контейнер ============ */
+  .wrap{max-width:var(--container);margin:0 auto;padding:0 24px;}
+
+  /* ============ тёмная зона: шапка + руки, фиксированная, без скролла ============ */
+  .darkzone{
+    position:fixed;top:0;left:0;right:0;z-index:60;
+    height:var(--dark-h);
+    background:var(--dark);
+    overflow:hidden;
+    transition:height .25s ease;
+  }
+  body.collapsed .darkzone{height:var(--head-h-mini);}   /* короткий вид: только шапка */
+
+  /* нойз — только по тёмной зоне */
+  .darkzone::after{
+    content:'';position:absolute;inset:0;z-index:5;pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+    opacity:.4;
+    mix-blend-mode:multiply;
+  }
+
+  /* ---- шапка ---- */
+  .topbar{
+    position:relative;z-index:1;
+    height:var(--head-h);
+    transition:height .25s ease;
+  }
+  .topbar .wrap{
+    height:100%;display:flex;align-items:flex-start;justify-content:space-between;
+    padding-top:40px;                 /* отступ от верхнего края 40px */
+    transition:padding-top .25s ease;
+  }
+  .brand .name{
+    font-size:48px;font-weight:700;line-height:24px;color:var(--name);   /* расстояние имени */
+    white-space:nowrap;text-transform:uppercase;   /* настройка: большие буквы */
+    transition:font-size .25s ease,line-height .25s ease;
+  }
+  .brand .name .hl{color:#FFFAF5;}   /* первая буква имени и первые 3 буквы фамилии */
+  .brand .sub{font-size:24px;font-weight:400;line-height:32px;color:var(--contact);margin-top:10px;white-space:nowrap;   /* расстояние профы */
+    transition:font-size .25s ease,line-height .25s ease,margin-top .25s ease;}
+  .brand .sub{cursor:pointer;user-select:none;}   /* пасхалка: тап по профессии открывает список */
+  .brand .sub:hover{color:#fff;}
+  .prof-menu{
+    position:fixed;z-index:150;
+    background:rgba(32,27,24,.9);   /* 201B18 @ 90% */
+    padding:0 0 16px;               /* сверху 0: красная строка — это сама строка профессии */
+    font-size:24px;line-height:32px;color:var(--contact);
+    display:flex;flex-direction:column;gap:6px;
+  }
+  .prof-menu .opt{padding:0 12px;white-space:nowrap;cursor:pointer;}
+  .prof-menu .opt:hover{color:#fff;}   /* светлый ховер, как у контактов */
+  .prof-menu .opt.cur{background:#5C1E1C;height:32px;}   /* текущий вариант — подсвеченная строка, отступов сверху нет */
+  .contacts{text-align:right;font-size:24px;font-weight:400;line-height:14px;color:var(--contact);
+    transition:font-size .25s ease,line-height .25s ease;}
+  .contacts a{text-decoration:none;display:block;}
+  .contacts a + a{margin-top:27px;}  /* гап между ссылками 27px */
+  .contacts a:hover{color:#fff;text-decoration:underline;}
+  .contacts .c-ic{display:none;}   /* иконки — только на мобильном; на десктопе текст */
+
+  /* компактная шапка (после скролла): тексты те же, меняется только высота зоны — тексты не прыгают */
+  body.collapsed .topbar{height:var(--head-h-mini);}
+
+  /* ---- руки ---- */
+  .hero{
+    position:relative;
+    height:calc(var(--dark-h) - var(--head-h));
+    transition:height .25s ease;
+  }
+  body.collapsed .hero{height:0;}   /* руки прячутся целиком, без половинчатых состояний */
+  .hands{
+    position:absolute;left:50%;top:-80px;
+    transform:translateX(-50%);
+    display:flex;gap:40px;
+    height:480px;
+  }
+  .hand{height:100%;}
+  .hand.left{margin-right:-40px;}   /* руки ближе друг к другу */
+  .hand img{display:block;height:100%;width:auto;pointer-events:none;user-select:none;
+    transition:transform .5s cubic-bezier(.45,0,.65,.4);}   /* подлёт к удару: медленно, с разгоном — видно движение */
+  .hand.right{margin-top:26px;}   /* правая рука чуть ниже, как в макете */
+
+  /* «живое» дыхание рук: медленный дрейф, разные периоды — фазы сами расходятся */
+  @keyframes drift-l{
+    0%,100%{transform:translate(0,0) rotate(0deg);}
+    30%{transform:translate(7px,-12px) rotate(-2.4deg);}
+    65%{transform:translate(-5px,5px) rotate(1.2deg);}
+  }
+  @keyframes drift-r{
+    0%,100%{transform:translate(0,0) rotate(0deg);}
+    40%{transform:translate(-8px,-10px) rotate(2deg);}
+    75%{transform:translate(5px,6px) rotate(-1deg);}
+  }
+  .hand.left {animation:drift-l 7.3s ease-in-out infinite;}
+  .hand.right{animation:drift-r 8.9s ease-in-out infinite;}
+  body.collapsed .hand{animation-play-state:paused;}   /* руки спрятаны — не крутим впустую */
+  @media (prefers-reduced-motion:reduce){.hand{animation:none;}}
+
+  /* ============ светлая часть: сдвигается под тёмную зону ============ */
+  .light{
+    margin-top:var(--dark-h);
+    transition:margin-top .25s ease;
+  }
+  body.collapsed .light{margin-top:var(--head-h-mini);}
+
+  /* ---- полоса табов (48px) ---- */
+  .tabstrip{
+    position:sticky;top:var(--head-h-mini);z-index:50;
+    background:var(--strip);
+    height:var(--strip-h);
+    overflow:hidden;
+  }
+  .grad{
+    position:absolute;top:0;bottom:0;
+    pointer-events:none;
+    transition:left .25s ease, width .25s ease;
+  }
+  .grad.left{background:linear-gradient(to left, var(--grad), transparent 70%);}
+  .grad.right{background:linear-gradient(to right, var(--grad), transparent 70%);}
+  .tabs{
+    position:relative;
+    width:var(--container);
+    max-width:100%;
+    margin:0 auto;
+    height:100%;
+    display:flex;
+    justify-content:center;   /* табы по центру */
+    gap:120px;                /* авто-лейаут: гап 120px */
+    align-items:center;
+  }
+  .tab{
+    white-space:nowrap;
+    font-size:18px;
+    line-height:24px;
+    color:var(--ink);
+    cursor:pointer;
+    padding:3px 0;            /* без боковых отступов: градиент строго ±12px от текста */
+    position:relative;
+    z-index:2;
+  }
+  .tab:hover{color:var(--accent);}
+  .tab.active{color:var(--ink);}
+
+  /* ============ секции ============ */
+  .sections{position:relative;}
+  /* центровка через auto-маржины: минимальные отступы гарантированы (32 сверху / 40 снизу),
+     при нехватке места контент прижимается к верху, а страница дорастает со скроллом */
+  .section{display:none;}
+  .section.active{
+    display:flex;flex-direction:column;
+    padding-top:var(--sec-pad-t);padding-bottom:var(--sec-pad-b);
+    min-height:calc(100vh - var(--dark-h) - var(--strip-h));
+    transition:min-height .25s ease,padding-top .25s ease,padding-bottom .25s ease;
+  }
+  .section.active > .mob-title-wrap + *{margin-top:auto;}     /* контент сразу после слота заголовка */
+  .section.active > :first-child:not(.mob-title-wrap){margin-top:auto;}     /* секции без слота — как раньше */
+  .section.active > :last-child{margin-bottom:auto;}
+  .section.active > .wrap{width:100%;flex:0 0 auto;}   /* не даём контейнеру схлопываться в flex-секции */
+  body.collapsed .section.active{min-height:calc(100vh - var(--head-h-mini) - var(--strip-h));}
+
+  .caption{
+    font-size:16px;line-height:24px;
+    margin-top:14px;
+  }
+  .caption a{color:inherit;text-decoration:underline;text-decoration-color:var(--ink-soft);}
+  .caption a:hover{color:var(--accent);}
+
+  /* --- основное --- */
+  .main-cols{display:flex;gap:120px;align-items:stretch;}
+  .main-cols>div:first-child{display:flex;flex-direction:column;}   /* колонка: облако прижимаем вниз через margin-top:auto */
+  .pres{flex:0 0 auto;width:570px;font-size:16px;line-height:24px;white-space:pre-line;}
+  .skills-cloud{margin-top:auto;padding-top:26px;padding-bottom:6px;font-size:16px;line-height:24px;color:var(--accent);}
+  .skills-cloud .row{margin-top:2px;}
+  .skills-cloud b{font-weight:700;}
+
+  .projects{flex:1;min-width:0;}
+  .project{
+    display:flex;align-items:baseline;
+    height:37px;
+    font-size:16px;line-height:36px;
+  }
+  .project .p-name{white-space:nowrap;}
+  .project .p-leader{
+    flex:1;position:relative;height:11px;margin:0 10px;
+    border-bottom:1px solid rgba(179,114,114,.55);
+  }
+  .project .p-tags{
+    position:absolute;left:8px;bottom:2px;
+    font-size:12px;font-weight:700;line-height:9px;
+    color:var(--tag);white-space:nowrap;
+  }
+  .project .p-year{color:var(--ink-soft);font-weight:600;white-space:nowrap;}
+
+  /* --- галереи (ui / ux / art): бесконечная лента --- */
+  .gallery{
+    position:relative;
+    left:50%;
+    margin-left:-50vw;        /* полный блид: лента от левого до правого края окна */
+    flex:0 0 auto;
+    width:100vw;
+    height:auto;
+    overflow:hidden;
+    touch-action:pan-y;        /* вертикальный свайп — странице, горизонтальный — ленте */
+    cursor:grab;
+  }
+  .gallery.dragging{cursor:grabbing;}
+  .gal-track{
+    position:relative;
+    display:flex;
+    align-items:flex-end;      /* картинки разной высоты ровняем по нижнему краю */
+    gap:8px;
+    width:max-content;
+    will-change:transform;
+    user-select:none;
+  }
+  .gallery.gap-ux .gal-track{gap:13px;}
+  .gallery.gap-art .gal-track{gap:14px;}
+  .gal-track figure{overflow:hidden;flex:0 0 auto;cursor:zoom-in;height:400px;}   /* высота пересчитывается скейлом */
+  .gal-track img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none;}   /* contain: без искажения и обрезки */
+
+  /* --- техническое --- */
+  .tech-cols{display:flex;gap:120px;}
+  .skill-list{flex:0 0 430px;font-size:16px;line-height:24px;}
+  .skill{
+    display:flex;align-items:baseline;
+    height:32px;
+  }
+  .skill .s-name{white-space:nowrap;}
+  .skill .s-leader{flex:1;margin:0 10px;border-bottom:1px solid #847a7a;position:relative;top:3px;}   /* сплошная отбивка по нижнему краю */
+  .skill .s-stars{color:var(--accent);font-size:20px;line-height:1;letter-spacing:2px;white-space:nowrap;}
+  .tech-text{flex:1;min-width:0;font-size:16px;line-height:24px;white-space:pre-line;}
+
+  /* --- прочевое --- */
+  .etc-cols{display:flex;gap:106px;font-size:16px;line-height:24px;white-space:pre-line;}
+  .etc-col:first-child a{text-decoration:underline;text-decoration-color:var(--ink-soft);}   /* ссылки внутри текста: цвет текста, малиновый — по ховеру */
+  .etc-col:first-child a:hover{color:var(--accent);}
+  .etc-col{flex:1;min-width:0;}
+  .etc-cols .etc-col:first-child{flex:2;}   /* текст — 2/3, колонка с фигуркой — 1/3 */
+  .etc-col img{display:block;height:auto;max-width:100%;margin-top:10px;}   /* размеры считает скрипт — влезать в страницу */
+  .etc-img{display:inline-block;}   /* обёртка-ссылка на картинке */
+  .etc-link{margin-top:12px;}
+  .etc-link a{text-decoration:none;}
+  .etc-link a:hover{color:var(--accent);}
+
+  /* ============ виньетка поверх всего ============ */
+  .fx-vignette{
+    position:fixed;inset:0;z-index:201;pointer-events:none;
+    box-shadow:inset 0 0 120px 30px var(--vignette);
+  }
+
+  /* ============ лайтбокс: картинка в полный размер ============ */
+  .lightbox{
+    position:fixed;inset:0;z-index:300;display:none;
+    align-items:center;justify-content:center;
+    background:rgba(18,13,10,.85);
+    cursor:zoom-out;
+  }
+  .lightbox.open{display:flex;}
+  .lightbox img{
+    max-width:94vw;
+    max-height:min(1080px,94vh);   /* под окно, но не больше 1080 по высоте */
+    object-fit:contain;
+    display:block;
+  }
+
+  /* ================= адаптив: мобильные ================= */
+  .mob-title{display:none;}   /* на десктопе заголовков секций нет */
+  @media (max-width:768px){
+    :root{--container:100%;}
+    body{min-width:0;}
+    .wrap{padding:0 16px;}
+
+    /* шапка фиксирована (80px) и всегда наверху; тёмная часть с руками
+       скроллится под ней как часть страницы, общая высота тёмного 80–220 */
+    .topbar{position:fixed;top:0;left:0;right:0;height:80px;z-index:70;background:var(--dark);}
+    .darkzone{position:relative;padding-top:80px;height:auto;min-height:80px;max-height:220px;}
+    .light,body.collapsed .light{margin-top:0;}
+    .topbar .wrap{padding-top:18px;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:8px;}
+    .brand .name{font-size:32px;line-height:36px;}
+    .brand .sub{font-size:16px;line-height:16px;margin-top:0px;}   /* гап имя→должность: margin-top в этой строке */
+    .prof-menu{font-size:16px;line-height:16px;}
+    .prof-menu .opt.cur{height:16px;}
+
+    /* контакты — иконки 42×42, гап 8 */
+    .contacts{display:flex;gap:8px;text-align:left;font-size:0;line-height:0;}
+    .contacts a{width:42px;height:42px;display:block;text-decoration:none;}
+    .contacts a + a{margin-top:0;}
+    .contacts .c-ic{display:block;width:42px;height:42px;}
+    .contacts a:hover .c-ic{filter:brightness(1.12);}   /* ховер — почти белое, как у текстовых ссылок */
+
+    /* руки ~107 (150 / 1.4 по мокапу), гап 4 — буквы близко, но не пересекаются */
+    .hero{height:200px;}
+    .hands{height:220px;top:-45px;gap:40px;}
+
+    /* табов нет: это одностраничник */
+    .tabstrip{display:none;}
+
+    /* все секции подряд (в активной — только одна, отступы — у всех), между ними отсечка 2px 221D19 */
+    .section{display:block;padding-top:0px;padding-bottom:24px;}   /* отсечка вплотную к линии; контент → 24px → линия */
+    .section.active{display:block;min-height:0;padding-top:0;padding-bottom:24px;transition:none;}   /* и у активной тоже: иначе тянется десктопный паддинг */
+    .section.active > .mob-title-wrap + *{margin-top:0;}
+    .section.active > :first-child:not(.mob-title-wrap){margin-top:0;}
+    .section.active > :last-child{margin-bottom:0;}
+    .section + .section{border-top:2px solid #221D19;}
+    /* отсечка с названием: текст посредине светлой зоны (первая 150px),
+       градиент — растянутый блок с отступом 150px от левого края до правого */
+    .mob-title-wrap{
+      margin:0 -16px 24px 0;
+      background:linear-gradient(to right, var(--grad) 0%, rgba(106,99,93,.22) 62%, transparent 100%) no-repeat 134px 0 / calc(100% - 134px) 42px;
+    }
+    .mob-title{
+      display:flex;align-items:center;justify-content:center;
+      width:150px;height:42px;margin-left:-16px;   /* колонка 0–150 от края страницы: текст посредине светлой зоны */
+      font-size:14px;font-weight:400;
+    }
+
+    .main-cols{flex-direction:column;gap:24px;}
+    .pres{width:auto;}
+    .projects{width:100%;}
+
+    .tech-cols{flex-direction:column;gap:24px;}
+    .skill-list{flex:none;width:auto;}
+
+    .etc-cols{flex-direction:column;gap:24px;}
+
+    .gal-track{gap:6px;}
+    .caption{font-size:14px;line-height:20px;margin-top:10px;}
+
+    .fx-vignette{display:none;}   /* виньетки на адаптиве нет */
+  }
+</style>
+</head>
+<body>
+
+<!-- тёмная зона: шапка + руки (фиксирована, не скроллится) -->
+<div class="darkzone" id="darkzone">
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <div class="name"><span class="hl">К</span>сения <span class="hl">Мур</span>зина</div>
+        <div class="sub">художник игровых интерфейсов</div>
+      </div>
+      <div class="contacts">
+        <a class="c-tg" href="https://t.me/discocryptid" target="_blank" rel="noopener">t.me/discocryptid<img class="c-ic" src="icons/telegram-e4d9cf.png" alt="telegram"></a>
+        <a class="c-mail" href="mailto:kmurzina.art@gmail.com">kmurzina.art@gmail.com<img class="c-ic" src="icons/email-e4d9cf.png" alt="email"></a>
+      </div>
+    </div>
+  </header>
+  <div class="hero">
+    <div class="hands">
+      <div class="hand left"><img src="content/left_hand.svg"  alt=""></div>
+      <div class="hand right"><img src="content/right_hand.svg" alt=""></div>
+    </div>
+  </div>
+</div>
+
+<!-- светлая часть -->
+<div class="light">
+
+  <!-- полоса табов -->
+  <div class="tabstrip" id="tabstrip">
+    <div class="grad left"  id="gL"></div>
+    <div class="grad right" id="gR"></div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+
+  <!-- секции -->
+  <main class="sections">
+
+    <!-- ОСНОВНОЕ -->
+    <section class="section" data-key="main">
+      <div class="wrap mob-title-wrap"><div class="mob-title">основное</div></div>
+      <div class="wrap">
+        <div class="main-cols">
+          <div>
+            <div class="pres">Привет!
+Хотите поработать? Я да!
+Вдвойне да, если вы классная команда с прикольным проектом любой степени готовности.
+
+Веду направление от идеи до готового интерфейса в билде, умею думать как игрок, говорю на языке гд и программистов (с некоторым акцентом).
+
+Локация: Россия, Калининград.</div>
+            <div class="skills-cloud">
+              <div class="row"><b>UI/UX</b>&nbsp;&nbsp;|&nbsp;&nbsp;анимация&nbsp;&nbsp;|&nbsp;&nbsp;<b>арт</b>&nbsp;&nbsp;|&nbsp;&nbsp;3D</div>
+              <div class="row">верстка&nbsp;&nbsp;|&nbsp;&nbsp;<b>прототипирование</b>&nbsp;&nbsp;|&nbsp;&nbsp;работа с движками&nbsp;&nbsp;|&nbsp;&nbsp;оптимизация</div>
+              <div class="row">документация&nbsp;&nbsp;|&nbsp;&nbsp;аналитика&nbsp;&nbsp;|&nbsp;&nbsp;обучение и руководство</div>
+            </div>
+          </div>
+          <div class="projects" id="projects"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- UI-НОЕ -->
+    <section class="section" data-key="ui">
+      <div class="wrap mob-title-wrap"><div class="mob-title">ui-ное</div></div>
+      <div class="gallery" id="gallery-ui"></div>
+      <div class="wrap"><div class="caption">Другие рабочие работы и тестовые задания можно посмотреть <a href="https://drive.google.com/drive/folders/1cn25yf48KWFrkPIHV2gF3jsAczXmysPZ?usp=drive_link" target="_blank" rel="noopener">здесь</a>.</div></div>
+    </section>
+
+    <!-- UX-ОВОЕ -->
+    <section class="section" data-key="ux">
+      <div class="wrap mob-title-wrap"><div class="mob-title">ux-овое</div></div>
+      <div class="gallery gap-ux" id="gallery-ux"></div>
+      <div class="wrap"><div class="caption">Продумывать дизайн-систему и флоу игрока — дополнительные очки удовольствия от работы.</div></div>
+    </section>
+
+    <!-- АРТОВОЕ -->
+    <section class="section" data-key="art">
+      <div class="wrap mob-title-wrap"><div class="mob-title">артовое</div></div>
+      <div class="gallery gap-art" id="gallery-art"></div>
+      <div class="wrap"><div class="caption">Знаю какой стороной держать стилус, <a href="https://www.artstation.com/discocryptid" target="_blank" rel="noopener">артстанция</a> в наличии.</div></div>
+    </section>
+
+    <!-- ТЕХНИЧЕСКОЕ -->
+    <section class="section" data-key="tech">
+      <div class="wrap mob-title-wrap"><div class="mob-title">техническое</div></div>
+      <div class="wrap">
+        <div class="tech-cols">
+          <div class="skill-list" id="skills"></div>
+          <div class="tech-text">Меня радует тендеция выхода из зоны арт в интерфейсах и развитие в техническом направлении, пиксельхантом в движке можно заниматься самостоятельно и делать именно так, как ты задумал.
+
+ИИ я использую в основном для обучения и для того чтобы упростить работу, базу которой я знаю, но самостоятельно буду делать гораздо дольше. Концептирование и готовый арт - работа руками, чтобы не превращать процесс в лотерею по поиску генерации с наименьшим количеством компромиссов.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ПРОЧЕВОЕ -->
+    <section class="section" data-key="etc">
+      <div class="wrap mob-title-wrap"><div class="mob-title">прочевое</div></div>
+      <div class="wrap">
+        <div class="etc-cols">
+
+          <div class="etc-col">Кроме рабочих проектов я периодически принимаю участие в разработке пет-проектов. Следующая глава - оплата максимальной подписки Кими, чтобы сделать что-нибудь игровое вот этими вот маленькими ручками!
+
+А если вы из Калининграда или проездом здесь, то приходите к нам в ламповое гик-сообщество <a href="https://t.me/ambercode" target="_blank" rel="noopener">Амбер Код</a>. Нетворк по пятницам, обсуждение IT, геймдева, проектов и чего угодно в компании приятных людей.</div>
+          <div class="etc-col">Нет вакансий?
+Закажите фигурку :D
+            <a class="etc-img" href="https://t.me/xenamur" target="_blank" rel="noopener"><img src="content/figure.png" alt=""></a><div class="etc-link"><a href="https://t.me/xenamur" target="_blank" rel="noopener">(канал в тг)</a></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- лайтбокс: картинка в полный размер поверх затемнения -->
+<div class="lightbox" id="lightbox"><img alt=""></div>
+
+<!-- виньетка поверх всего -->
+<div class="fx-vignette"></div>
+
+<script>
+/* ================= данные ================= */
+const TABS = [
+  {key:'main', label:'основное'},
+  {key:'ui',   label:'ui-ное'},
+  {key:'ux',   label:'ux-овое'},
+  {key:'art',  label:'артовое'},
+  {key:'tech', label:'техническое'},
+  {key:'etc',  label:'прочевое'},
+];
+
+const PROJECTS = [
+  ['«Лествица»',       'PC disco-like',   '‘26'],
+  ['«Mech vs Aliens»', 'mobile midcore',  '‘23-26'],
+  ['⠀Moba 4x4 project','PC moba',         '‘23'],
+  ['«Zombie Shop»',    'mobile midcore',  '‘22-23'],
+  ['«Riddle Road»',    'mobile casual',   '‘22'],
+  ['«Spring Valley»',  'mobile casual',   '‘21-22'],
+  ['«Bewitching Forest»','mobile casual', '‘19-21'],
+  ['«Bewitching Hour»','mobile casual',   '‘19-21'],
+  ['«Mahjong Journey»','mobile casual',   '‘18-19'],
+  ['«Skylore»',        'mobile mmorpg',   '‘16-17'],
+];
+
+const GALLERIES = {
+  'ui' : {el:'gallery-ui',  widths:[132,226,715,479,336]},
+  'ux' : {el:'gallery-ux',  widths:[528,713,653]},
+  'art': {el:'gallery-art', widths:[393,302,273,402,380,103]},
+};
+
+const SKILLS = [
+  ['Adobe Photoshop', 5],
+  ['Figma',           5],
+  ['Spine 2D',        4],
+  ['Unity',           2],
+  ['Unreal Engine',   3],
+  ['Godot',           1],
+  ['Git',             3],
+  ['Blender',         1],
+  ['Nomad',           4],
+];
+
+/* ================= параметры лент ================= */
+const GAL_SPEED = 40;    /* базовая скорость ленты, px/с */
+const GAL_DECAY = 0.15;  /* инерция: какая доля «пользовательской» скорости остаётся через 1 с */
+const CLICK_SLOP = 6;    /* сдвиг меньше этого = клик, иначе драг */
+let GAL_H_MIN = 350;   /* высота ленты: минимум */
+let GAL_H_MAX = 600;   /* и максимум */
+const GAL_BASE_H = 400;  /* базовая высота картинок, от неё считается масштаб */
+
+/* на мобильных ленты ниже — иначе не влезают в экран */
+function syncGalHeights(){
+  const mob = window.innerWidth <= 768;
+  GAL_H_MIN = mob ? 200 : 350;
+  GAL_H_MAX = mob ? 400 : 600;
+}
+syncGalHeights();
+
+/* ================= построение DOM ================= */
+const tabsNav = document.getElementById('tabs');
+TABS.forEach(t => {
+  const el = document.createElement('div');
+  el.className = 'tab';
+  el.dataset.key = t.key;
+  el.textContent = t.label;
+  tabsNav.appendChild(el);
+});
+
+const projectsEl = document.getElementById('projects');
+PROJECTS.forEach(([name, tags, year]) => {
+  const row = document.createElement('div');
+  row.className = 'project';
+  row.innerHTML = `
+    <span class="p-name">${name}</span>
+    <span class="p-leader"><span class="p-tags">${tags}</span></span>
+    <span class="p-year">${year}</span>`;
+  projectsEl.appendChild(row);
+});
+
+const galleryByKey = {};
+for (const [key, g] of Object.entries(GALLERIES)) {
+  const box = document.getElementById(g.el);
+  g.widths.forEach(w => {
+    const fig = document.createElement('figure');
+    fig.style.width = w + 'px';         /* высота — базовая 400 из CSS, дальше лента скейлится целиком */
+    fig.dataset.bw = w;                 /* базовая ширина для масштабирования */
+    fig.innerHTML = `<img src="content/placeholder.png" alt="">`;
+    box.appendChild(fig);
+  });
+  galleryByKey[key] = initGallery(box);
+}
+
+/* предрасчёт всех лент до первого показа: масштаб и клоны готовы «за кадром»,
+   при первом открытии вкладки ничего не масштабируется на глазах */
+Object.values(galleryByKey).forEach(g => {
+  layoutGallery(g);      /* работает и со скрытыми секциями */
+  g.k = g.kt;            /* без плавного догона — сразу конечный масштаб */
+  g.rebuild();
+});
+
+/* ================= реальные картинки ================= */
+/* Кладите файлы в content/ui, content/ux, content/art с именами 1.png, 2.png…
+   (расширение — png / jpg / jpeg / webp, можно вперемешку). Номера с пропусками
+   допустимы: лента соберётся из всех найденных файлов — сколько положили,
+   столько и слотов. Ширина каждого слота считается из реальных пропорций
+   картинки: при единой высоте все картинки встают плотно, без полос и искажений.
+   Пустая папка = остаются плейсхолдеры с ритмом ширин из массива widths. */
+const GAL_FOLDERS = { ui:'content/ui', ux:'content/ux', art:'content/art' };
+const GAL_MAX_FILES = 40;
+
+Object.entries(GAL_FOLDERS).forEach(([key, folder]) => {
+  const gal = galleryByKey[key];
+  const exts = ['png', 'jpg', 'jpeg', 'webp'];
+  const found = [];
+  let n = 1;
+  function apply(){
+    if (!found.length || !gal) return;      /* пусто — остаются плейсхолдеры */
+    gal.setItems(found);
+  }
+  (function probe(){
+    if (n > GAL_MAX_FILES) return apply();
+    let e = 0;
+    (function tryExt(){
+      if (e >= exts.length){ n++; probe(); return; }   /* такого номера нет — проверяем дальше */
+      const im = new Image();
+      im.onload = () => {
+        /* базовая ширина слота = высоте 400 × реальное соотношение сторон */
+        found.push({ src: im.src, bw: GAL_BASE_H * im.naturalWidth / im.naturalHeight });
+        n++; probe();
+      };
+      im.onerror = () => { e++; tryExt(); };
+      im.src = folder + '/' + n + '.' + exts[e];
+    })();
+  })();
+});
+
+/* фигурка в «прочевом»: скейлится, чтобы влезать в страницу,
+   но не меньше 250 и не больше натурального размера */
+const etcImg = document.querySelector('.etc-col img');
+let etcNatW = 0, etcNatH = 0;
+(function(){
+  const im = new Image();
+  im.onload = () => { etcNatW = im.naturalWidth; etcNatH = im.naturalHeight; layoutEtc(); };
+  im.src = etcImg.getAttribute('src');
+})();
+function layoutEtc(){
+  if (!etcNatH) return;
+  const sec = document.querySelector('section[data-key="etc"]');
+  const cs = getComputedStyle(document.documentElement);
+  const darkH = document.body.classList.contains('collapsed')
+    ? parseFloat(cs.getPropertyValue('--head-h-mini'))
+    : parseFloat(cs.getPropertyValue('--dark-h'));
+  const sVars = getComputedStyle(sec);
+  const avail = window.innerHeight - darkH - (parseFloat(cs.getPropertyValue('--strip-h')) || 48)
+    - (parseFloat(sVars.getPropertyValue('--sec-pad-t')) || 28)
+    - (parseFloat(sVars.getPropertyValue('--sec-pad-b')) || 60);
+  const others = 2*24 + 10 + 24 + 10;   /* тексты колонки + отступ до картинки и до ссылки */
+  /* максимум — реальный размер (не шире 400 px, как задумано) */
+  const capW = Math.min(400, etcNatW);
+  const capH = capW * etcNatH / etcNatW;
+  let h = Math.min(capH, Math.max(250, avail - others));
+  /* не шире своей колонки */
+  const colW = etcImg.closest('.etc-col').clientWidth;
+  const w = h * etcNatW / etcNatH;
+  if (w > colW) h = colW * etcNatH / etcNatW;
+  etcImg.style.height = Math.round(h) + 'px';
+}
+
+const skillsEl = document.getElementById('skills');
+SKILLS.forEach(([name, n]) => {
+  const row = document.createElement('div');
+  row.className = 'skill';
+  row.innerHTML = `
+    <span class="s-name">${name}</span>
+    <span class="s-leader"></span>
+    <span class="s-stars">${'★'.repeat(n)}</span>`;
+  skillsEl.appendChild(row);
+});
+
+/* ================= бесконечные ленты галерей ================= */
+/* Автопрокрутка справа налево; драг мышкой в любую сторону с инерцией;
+   клик по картинке — лента останавливается, картинка открывается в лайтбокс,
+   после закрытия лента продолжает движение. */
+
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = lightbox.querySelector('img');
+const lightboxIsOpen = () => lightbox.classList.contains('open');
+function closeLightbox(){
+  lightbox.classList.remove('open');
+  if (lightbox._all){   /* мобильный: тап замирал все ленты — закрытие возобновляет все */
+    Object.values(galleryByKey).forEach(x => x.autoStopped = false);
+    lightbox._all = false;
+  }
+  if (lightbox._gal){ lightbox._gal.autoStopped = false; lightbox._gal = null; }   /* лента продолжает движение */
+}
+lightbox.addEventListener('click', closeLightbox);
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+function initGallery(box){
+  const track = document.createElement('div');
+  track.className = 'gal-track';
+  while (box.firstChild) track.appendChild(box.firstChild);
+  box.appendChild(track);
+
+  let originals = [...track.children];
+  originals.forEach(o => { if (!o.dataset.bw) o.dataset.bw = parseFloat(o.style.width) || 0; });
+  const g = {
+    box, track, stepBase: 0,
+    k: 1, kt: 1,                       /* текущий и целевой масштаб */
+    pos: 0, userVel: 0,
+    autoStopped: false, ready: false,
+    dragging: false, moved: 0, lastX: 0, lastT: 0, lastFrame: performance.now(),
+  };
+
+  const step = () => g.stepBase * g.k;
+  const mod = v => { const s = step(); return ((v % s) + s) % s; };
+  const apply = () => { track.style.transform = 'translateX(' + (-mod(g.pos)) + 'px)'; };
+
+  /* период зацикливания при k=1 считаем арифметически, без layout:
+     сумма базовых ширин + гап после каждой картинки.
+     Тогда ленту можно полностью подготовить, пока её вкладка скрыта. */
+  const gap = parseFloat(getComputedStyle(track).gap) || 0;
+  function computeStepBase(){
+    g.stepBase = originals.reduce((s, o) => s + (parseFloat(o.dataset.bw) || 0), 0) + gap * originals.length;
+  }
+  computeStepBase();
+
+  /* масштаб всех картинок: ширины и высота × k — пропорции сохраняются */
+  function scaleFigures(){
+    const h = GAL_BASE_H * g.k;
+    track.querySelectorAll('figure').forEach(f => {
+      f.style.width = (parseFloat(f.dataset.bw) * g.k) + 'px';
+      f.style.height = h + 'px';
+    });
+  }
+
+  /* клоны: лента покрывает экран + один период при текущем (или целевом) масштабе */
+  function ensureClones(){
+    const s = g.stepBase * Math.max(g.k, g.kt);
+    if (!(s > 0)) return;
+    const need = Math.min(12, Math.max(2, Math.ceil((window.innerWidth + s + 60) / s)));
+    [...track.children].forEach(c => c.remove());
+    originals.forEach(o => track.appendChild(o));
+    for (let i = 1; i < need; i++)
+      originals.forEach(o => track.appendChild(o.cloneNode(true)));
+    g.ready = true;
+  }
+
+  g.rebuild = function(){
+    const prev = step();
+    if (prev > 0) g.pos *= step() / prev;   /* бесшовный переход при смене масштаба */
+    scaleFigures();
+    ensureClones();
+    g.pos = mod(g.pos);
+    apply();
+  };
+
+  g.tick = function(now){
+    const dt = Math.min(0.05, (now - g.lastFrame) / 1000);
+    g.lastFrame = now;
+    if (!g.ready) return;
+    if (Math.abs(g.kt - g.k) > 0.0005){     /* плавный догон масштаба до целевого */
+      g.k += (g.kt - g.k) * Math.min(1, dt * 8);
+      scaleFigures();
+      apply();
+    }
+    if (g.dragging) return;
+    /* скорости храним в экранных px/с — в базовые единицы делим на k */
+    g.pos += ((g.autoStopped ? 0 : GAL_SPEED) + g.userVel) * dt / g.k;
+    g.userVel *= Math.pow(GAL_DECAY, dt);
+    if (Math.abs(g.userVel) < 2) g.userVel = 0;
+    apply();
+  };
+
+  box.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    g.dragging = true; g.moved = 0;
+    g.lastX = e.clientX; g.lastT = performance.now();
+    g.userVel = 0;
+    box.classList.add('dragging');
+    try { box.setPointerCapture(e.pointerId); } catch(_){}
+  });
+  box.addEventListener('pointermove', e => {
+    if (!g.dragging) return;
+    const now = performance.now();
+    const dx = e.clientX - g.lastX;
+    const dt = Math.max(1, now - g.lastT) / 1000;
+    g.pos -= dx / g.k;                  /* мышь влево — контент влево */
+    g.moved += Math.abs(dx);
+    const v = -dx / dt;                 /* мгновенная скорость, + = влево */
+    g.userVel = g.userVel * 0.7 + v * 0.3;
+    g.lastX = e.clientX; g.lastT = now;
+    apply();
+  });
+  function endDrag(e){
+    if (!g.dragging) return;
+    g.dragging = false;
+    box.classList.remove('dragging');
+    if (g.moved < CLICK_SLOP){          /* это был клик, не драг */
+      const fig = document.elementFromPoint(e.clientX, e.clientY)?.closest('figure');
+      if (fig){
+        const src = fig.querySelector('img')?.src;
+        if (window.innerWidth <= 768){
+          /* мобильный: замирают ВСЕ ленты (они все на экране одновременно) */
+          Object.values(galleryByKey).forEach(x => x.autoStopped = true);
+          lightbox._all = true;
+        } else {
+          g.autoStopped = true;         /* автопрокрутка этой ленты останавливается */
+          lightbox._gal = g;            /* запоминаем, чью ленту продолжить после закрытия */
+        }
+        if (src){ lightboxImg.src = src; lightbox.classList.add('open'); }
+      }
+    }
+  }
+  box.addEventListener('pointerup', endDrag);
+  box.addEventListener('pointercancel', () => { g.dragging = false; box.classList.remove('dragging'); });
+
+  /* полная пересборка картинок ленты: items = [{src, bw}], bw — базовая ширина слота */
+  g.setItems = function(items){
+    if (!items.length) return;
+    [...track.children].forEach(c => c.remove());
+    originals = items.map(it => {
+      const fig = document.createElement('figure');
+      fig.style.width = it.bw + 'px';
+      fig.dataset.bw = it.bw;
+      fig.innerHTML = `<img src="${it.src}" alt="">`;
+      track.appendChild(fig);
+      return fig;
+    });
+    g.setSize = originals.length;
+    computeStepBase();
+    g.pos = 0;
+    scaleFigures();
+    g.rebuild();
+  };
+
+  g.setSize = originals.length;
+  return g;
+}
+
+/* целевой масштаб ленты: подгоняем высоту под свободное место на светлой части */
+function layoutGallery(g){
+  /* мобильный одностраничник: ленты всегда в минимальной высоте */
+  if (window.innerWidth <= 768){
+    g.kt = GAL_H_MIN / GAL_BASE_H;
+    if (g.ready) g.rebuild();
+    return;
+  }
+  const cs = getComputedStyle(document.documentElement);
+  const darkH = document.body.classList.contains('collapsed')
+    ? parseFloat(cs.getPropertyValue('--head-h-mini'))
+    : parseFloat(cs.getPropertyValue('--dark-h'));
+  const stripH = parseFloat(cs.getPropertyValue('--strip-h')) || 48;
+  const sec = g.box.closest('.section');
+  /* отступы — через переменные: так корректно читаются даже на скрытых вкладках */
+  const sVars = getComputedStyle(sec);
+  const padT = parseFloat(sVars.getPropertyValue('--sec-pad-t')) || 40;
+  const padB = parseFloat(sVars.getPropertyValue('--sec-pad-b')) || 40;
+  const cap = sec.querySelector('.caption');
+  /* высота подписи из line-height, а не offsetHeight — так работает и на скрытых вкладках */
+  const capH = cap
+    ? (parseFloat(getComputedStyle(cap).lineHeight) || 24) + (parseFloat(getComputedStyle(cap).marginTop) || 0)
+    : 0;
+  const avail = window.innerHeight - darkH - stripH - padT - padB - capH;
+  g.kt = Math.min(GAL_H_MAX, Math.max(GAL_H_MIN, avail)) / GAL_BASE_H;
+  if (g.ready) g.rebuild();             /* клоны под новый масштаб */
+}
+
+/* одна общая rAF-петля — на десктопе крутится лента активной секции,
+   на мобильном (одностраничник) — все три сразу */
+let activeGal = null;
+(function loop(now){
+  if (window.innerWidth <= 768) Object.values(galleryByKey).forEach(g => g.tick(now));
+  else if (activeGal) activeGal.tick(now);
+  requestAnimationFrame(loop);
+})(performance.now());
+
+function setActiveGallery(key){
+  activeGal = galleryByKey[key] || null;
+  layoutEtc();
+  if (activeGal){
+    activeGal.autoStopped = false;      /* при входе на вкладку лента снова едет сама */
+    activeGal.lastFrame = performance.now();
+    activeGal.rebuild();                /* период и клоны под текущее окно */
+    layoutGallery(activeGal);           /* целевой масштаб под свободное место */
+    activeGal.k = activeGal.kt;         /* вход на вкладку — без анимации: сразу конечный масштаб */
+    activeGal.rebuild();
+  }
+}
+
+let galRsz = null;
+window.addEventListener('resize', () => {
+  clearTimeout(galRsz);
+  galRsz = setTimeout(() => {
+    syncGalHeights();   /* мобильные высоты лент при смене ширины окна */
+    const list = window.innerWidth <= 768
+      ? Object.values(galleryByKey)          /* на мобильном пересчитываем все ленты */
+      : (activeGal ? [activeGal] : []);
+    list.forEach(g => { g.rebuild(); layoutGallery(g); });
+    layoutEtc();
+  }, 200);
+});
+
+/* ================= поведение табов ================= */
+const tabs   = [...document.querySelectorAll('.tab')];
+const gL = document.getElementById('gL');
+const gR = document.getElementById('gR');
+const strip = document.getElementById('tabstrip');
+
+function updateGradients(){
+  const active = document.querySelector('.tab.active');
+  const i = tabs.indexOf(active);
+
+  const stripX = strip.getBoundingClientRect().left;
+  const r = active.getBoundingClientRect();
+  const xL = r.left - stripX;
+  const xR = r.right - stripX;
+
+  /* гап меряем живьём: на мобильных он меньше */
+  const TAB_GAP = parseFloat(getComputedStyle(document.getElementById('tabs')).gap) || 120;
+
+  gL.style.opacity = (i === 0) ? '0' : '1';
+  gL.style.left = '0';
+  gL.style.width = Math.max(0, xL - TAB_GAP + 12) + 'px';
+
+  gR.style.opacity = (i === tabs.length - 1) ? '0' : '1';
+  gR.style.width = 'auto';
+  gR.style.left = (xR + 12) + 'px';
+  gR.style.right = '0';
+}
+
+function selectTab(key, pushHash = true){
+  const tab = tabs.find(t => t.dataset.key === key);
+  if(!tab) return;
+  document.querySelector('.tab.active')?.classList.remove('active');
+  tab.classList.add('active');
+  document.querySelectorAll('.section').forEach(s =>
+    s.classList.toggle('active', s.dataset.key === key));
+  setActiveGallery(key);
+  updateGradients();
+  window.scrollTo(0, 0);          /* смена таба — в начало контента, вид (развёрнутый/свёрнутый) сохраняется */
+  if(pushHash) history.replaceState(null, '', '#' + key);
+}
+
+tabs.forEach(t => t.addEventListener('click', () => selectTab(t.dataset.key)));
+window.addEventListener('resize', updateGradients);
+
+/* стартовый таб из хэша: #ui, #ux, #art, #tech, #etc или #N */
+const KEYS = TABS.map(t => t.key);
+const h = location.hash.slice(1);
+let startKey = 'main';
+if (KEYS.includes(h)) startKey = h;
+else if (/^[1-6]$/.test(h)) startKey = KEYS[parseInt(h) - 1];
+selectTab(startKey, false);
+window.addEventListener('load', updateGradients);
+
+/* ================= скролл: два крайних состояния, без половинчатых ================= */
+/* Вниз — сразу сворачиваем тёмную зону до шапки.
+   Вверх на самом верху — разворачиваем обратно с руками. */
+function collapse(){ if (window.innerWidth <= 768) return;   /* на адаптиве шапка обычная — не сворачиваем */
+  document.body.classList.add('collapsed'); relayoutGallery(); }
+function expand(){ if (window.innerWidth <= 768) return;
+  document.body.classList.remove('collapsed'); relayoutGallery(); }
+function relayoutGallery(){
+  if (activeGal){ activeGal.rebuild(); layoutGallery(activeGal); }
+  layoutEtc();
+}
+
+window.addEventListener('wheel', (e) => {
+  if (lightboxIsOpen()) return;
+  if (e.deltaY > 0 && !document.body.classList.contains('collapsed')) collapse();
+  else if (e.deltaY < 0 && window.scrollY <= 0) expand();
+}, {passive:true});
+
+/* тач-свайпы */
+let touchY = null;
+window.addEventListener('touchstart', e => {
+  if (lightboxIsOpen()) return;
+  touchY = e.touches[0].clientY;
+}, {passive:true});
+window.addEventListener('touchmove', e => {
+  if (touchY === null) return;
+  if (lightboxIsOpen()) return;
+  if (e.target.closest && e.target.closest('.gallery')) return;   /* свайп по ленте не трогает шапку */
+  const dy = e.touches[0].clientY - touchY;
+  if (dy < -40 && !document.body.classList.contains('collapsed')) collapse();
+  else if (dy > 40 && window.scrollY <= 0) expand();
+}, {passive:true});
+window.addEventListener('touchend', () => { touchY = null; }, {passive:true});
+
+/* клавиатура */
+window.addEventListener('keydown', (e) => {
+  if (lightboxIsOpen()) return;
+  const down = ['PageDown','ArrowDown',' ','End'];
+  const up   = ['PageUp','ArrowUp','Home'];
+  if (down.includes(e.key) && !document.body.classList.contains('collapsed')) collapse();
+  if (up.includes(e.key) && window.scrollY <= 0) expand();
+});
+
+/* пасхалка: тап по профессии раскрывает список альтернативных титулов */
+const PROFS = ['художник игровых интерфейсов','game UI/UX designer','мастер над интерфейсами','дизайнер по/пи игр','крашу кнопки'];
+const profEl = document.querySelector('.brand .sub');
+let profMenu = null;
+function closeProfMenu(){ if (profMenu){ profMenu.remove(); profMenu = null; } }
+function openProfMenu(){
+  closeProfMenu();
+  const m = document.createElement('div');
+  m.className = 'prof-menu';
+  /* выбранный вариант — первым, остальные по порядку, без повторов */
+  const cur = profEl.textContent.trim();
+  const ordered = [cur, ...PROFS.filter(p => p !== cur)];
+  ordered.forEach(p => {
+    const o = document.createElement('div');
+    o.className = 'opt' + (p === cur ? ' cur' : '');
+    o.textContent = p;
+    o.addEventListener('click', () => {
+      profEl.textContent = p;
+      try { localStorage.setItem('prof', p); } catch(_){}
+      closeProfMenu();
+    });
+    m.appendChild(o);
+  });
+  document.body.appendChild(m);
+  const r = profEl.getBoundingClientRect();
+  m.style.left = (r.left - 12) + 'px';   /* минус боковой отступ строк: текст падает ровно на строку профессии */
+  m.style.top = r.top + 'px';   /* первая строка панели встаёт ровно на строку профессии */
+  profMenu = m;
+}
+profEl.addEventListener('click', e => { e.stopPropagation(); profMenu ? closeProfMenu() : openProfMenu(); });
+document.addEventListener('click', e => { if (profMenu && !profMenu.contains(e.target)) closeProfMenu(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeProfMenu(); });
+window.addEventListener('wheel', closeProfMenu, {passive:true});
+window.addEventListener('scroll', closeProfMenu, {passive:true});
+window.addEventListener('resize', closeProfMenu);
+try { const saved = localStorage.getItem('prof'); if (saved && PROFS.includes(saved)) profEl.textContent = saved; } catch(_){}
+
+/* руками не сталкиваем: убрано по запросу — остаётся только медленный дрейф выше */
+
+</script>
+</body>
+</html>
