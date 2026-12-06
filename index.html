@@ -355,6 +355,21 @@
       font-size:14px;font-weight:400;
     }
 
+    /* ================= очень узкие экраны (iPhone mini и т.п.) ================= */
+    /* имя+должность+иконки не влезали в 375px и резали иконку почты:
+       чуть меньше шрифты и иконки, должность в крайнем случае обрежется многоточием,
+       но контакты всегда целиком на экране */
+    @media (max-width:400px){
+      .topbar .wrap{padding-left:12px;padding-right:12px;}
+      .brand{min-width:0;}
+      .brand .name{font-size:26px;line-height:30px;}
+      .brand .sub{font-size:14px;line-height:14px;overflow:hidden;text-overflow:ellipsis;}
+      .prof-menu{font-size:14px;line-height:14px;}
+      .prof-menu .opt.cur{height:14px;}
+      .contacts a{width:36px;height:36px;}
+      .contacts .c-ic{width:36px;height:36px;}
+    }
+
     .main-cols{flex-direction:column;gap:24px;}
     .pres{width:auto;}
     .projects{width:100%;}
@@ -606,26 +621,29 @@ Object.entries(GAL_FOLDERS).forEach(([key, folder]) => {
   const gal = galleryByKey[key];
   const exts = ['png', 'jpg', 'jpeg', 'webp'];
   const found = [];
-  let n = 1;
+  let pending = GAL_MAX_FILES;
   function apply(){
     if (!found.length || !gal) return;      /* пусто — остаются плейсхолдеры */
+    found.sort((a, b) => a.n - b.n);        /* по номерам, как лежат в папке */
     gal.setItems(found);
   }
-  (function probe(){
-    if (n > GAL_MAX_FILES) return apply();
+  function done(){ if (--pending === 0) apply(); }   /* когда всё опрошено — меняем ленту */
+  /* все номера опрашиваются ПАРАЛЛЕЛЬНО: иначе первый запуск = долгая
+     последовательная выгрузка всех картинок и плейсхолдеры висят полминуты */
+  for (let n = 1; n <= GAL_MAX_FILES; n++) {
     let e = 0;
     (function tryExt(){
-      if (e >= exts.length){ n++; probe(); return; }   /* такого номера нет — проверяем дальше */
+      if (e >= exts.length){ done(); return; }   /* такого номера нет — номер закрыт */
       const im = new Image();
       im.onload = () => {
         /* базовая ширина слота = высоте 400 × реальное соотношение сторон */
-        found.push({ src: im.src, bw: GAL_BASE_H * im.naturalWidth / im.naturalHeight });
-        n++; probe();
+        found.push({ n, src: im.src, bw: GAL_BASE_H * im.naturalWidth / im.naturalHeight });
+        done();
       };
       im.onerror = () => { e++; tryExt(); };
       im.src = folder + '/' + n + '.' + exts[e];
     })();
-  })();
+  }
 });
 
 /* фигурка в «прочевом»: скейлится, чтобы влезать в страницу,
