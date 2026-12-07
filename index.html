@@ -617,11 +617,25 @@ Object.values(galleryByKey).forEach(g => {
 const GAL_FOLDERS = { ui:'content/ui', ux:'content/ux', art:'content/art' };
 const GAL_MAX_FILES = 40;
 
-Object.entries(GAL_FOLDERS).forEach(([key, folder]) => {
-  const gal = galleryByKey[key];
-  probeFolder(folder).then(files => {
-    if (!files.length || !gal) return;      /* пусто — остаются плейсхолдеры */
-    gal.setItemsLive(files.map(f => folder + '/' + f), GALLERIES[key].widths);
+/* список картинок берём из content/manifest.json (генерит «обновить сайт.bat») —
+   один маленький запрос вместо сотен проб. Без манифеста (например, открыто
+   локально как file://) падаем в опрос папок. */
+function loadManifest(){
+  if (location.protocol === 'file:') return Promise.resolve(null);
+  return fetch('content/manifest.json?nocache=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null);
+}
+
+loadManifest().then(manifest => {
+  Object.entries(GAL_FOLDERS).forEach(([key, folder]) => {
+    const gal = galleryByKey[key];
+    const use = files => {
+      if (!files.length || !gal) return;      /* пусто — остаются плейсхолдеры */
+      gal.setItemsLive(files.map(f => folder + '/' + f), GALLERIES[key].widths);
+    };
+    if (manifest && Array.isArray(manifest[key])) use(manifest[key]);
+    else probeFolder(folder).then(use);
   });
 });
 
@@ -632,13 +646,23 @@ async function probeFolder(folder){
   const exts = ['png', 'jpg', 'jpeg', 'webp'];
   if (location.protocol !== 'file:'){
     try {
+      /* 404 на GitHub Pages отвечает до 17 секунд, поэтому у каждого запроса
+         таймаут: существующие файлы отвечают быстро, отсутствующие отсекаем сами */
+      const head = url => {
+        const c = new AbortController();
+        const t = setTimeout(() => c.abort(), 5000);
+        return fetch(url, { method: 'HEAD', signal: c.signal })
+          .then(r => r.ok)
+          .catch(() => false)
+          .finally(() => clearTimeout(t));
+      };
       const found = [];
       await Promise.all(Array.from({ length: GAL_MAX_FILES }, async (_, i) => {
         const n = i + 1;
-        for (const ext of exts){
-          const r = await fetch(folder + '/' + n + '.' + ext, { method: 'HEAD' });
-          if (r.ok){ found.push({ n, file: n + '.' + ext }); break; }
-        }
+        /* все расширения номера — параллельно, берём первое существующее */
+        const hits = await Promise.all(exts.map(ext => head(folder + '/' + n + '.' + ext)));
+        const e = hits.findIndex(Boolean);
+        if (e >= 0) found.push({ n, file: n + '.' + exts[e] });
       }));
       return found.sort((a, b) => a.n - b.n).map(f => f.file);
     } catch(_) { /* сеть/HEAD сломаны — дальше через Image */ }
