@@ -21,7 +21,8 @@ foreach ($key in 'ui', 'ux', 'art') {
     }
 }
 
-($manifest | ConvertTo-Json) -replace '\\', '/' | Out-File -Encoding utf8 'content/manifest.json'
+$json = (($manifest | ConvertTo-Json) -replace '\\', '/')
+[System.IO.File]::WriteAllText("$root\content\manifest.json", $json, (New-Object System.Text.UTF8Encoding $false))
 Write-Host "manifest.json обновлён:"
 $manifest.GetEnumerator() | ForEach-Object { Write-Host ("  " + $_.Key + ": " + ($_.Value -join ', ')) }
 

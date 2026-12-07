@@ -623,7 +623,8 @@ const GAL_MAX_FILES = 40;
 function loadManifest(){
   if (location.protocol === 'file:') return Promise.resolve(null);
   return fetch('content/manifest.json?nocache=' + Date.now(), { cache: 'no-store' })
-    .then(r => r.ok ? r.json() : null)
+    .then(r => r.ok ? r.text() : null)
+    .then(t => t ? JSON.parse(t.replace(/^﻿/, '')) : null)   /* BOM не мешает разбору */
     .catch(() => null);
 }
 
